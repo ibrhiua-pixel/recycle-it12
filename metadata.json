@@ -1,0 +1,9 @@
+{
+  "name": "Recycle It",
+  "description": "A production-level mobile application for electronic waste recycling, market prediction, and factory matching using real-time AI.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}

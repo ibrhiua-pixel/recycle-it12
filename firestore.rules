@@ -1,0 +1,192 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId
+    // Fields:
+    //   - uid: string (required)
+    //   - name: string (required)
+    //   - email: string (required)
+    //   - photoURL: string (optional)
+    //   - phone: string (optional)
+    //   - role: string (required, ['user', 'admin', 'school', 'factory'])
+    //   - points: number (optional)
+    //   - rank: string (optional)
+    //
+    // Collection: listings
+    // Document ID: listingId
+    // Fields:
+    //   - id: string (required)
+    //   - type: string (required, ['buy', 'sell', 'trade'])
+    //   - material: string (required)
+    //   - quantity: number (required)
+    //   - price: number (optional)
+    //   - location: map (optional)
+    //   - authorUid: string (required)
+    //   - authorName: string (required)
+    //   - imageUrl: string (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: market_data
+    // Document ID: dataId
+    // Fields:
+    //   - material: string (required)
+    //   - price: number (required)
+    //   - trend: string (required, ['up', 'down', 'stable'])
+    //   - location: string (required)
+    //   - timestamp: timestamp (required)
+    //
+    // Collection: factories
+    // Document ID: factoryId
+    // Fields:
+    //   - id: string (required)
+    //   - name: string (required)
+    //   - location: map (required)
+    //   - phone: string (optional)
+    //   - website: string (optional)
+    //   - address: string (optional)
+    //   - hours: string (optional)
+    //   - materials: list (required)
+    //
+    // Collection: matching
+    // Document ID: matchId
+    // Fields:
+    //   - id: string (required)
+    //   - type: string (required, ['school_offer', 'factory_demand'])
+    //   - material: string (required)
+    //   - quantity: number (required)
+    //   - location: map (required)
+    //   - authorUid: string (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: trades
+    // Document ID: tradeId
+    // Fields:
+    //   - id: string (required)
+    //   - itemOffered: string (required)
+    //   - itemWanted: string (required)
+    //   - quantity: number (required)
+    //   - contactInfo: string (required)
+    //   - authorUid: string (required)
+    //   - authorName: string (required)
+    //   - createdAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.authorUid;
+    }
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "ibrhiua@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'name', 'email', 'role']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidEmail(data.email) &&
+             data.role in ['user', 'admin', 'school', 'factory'] &&
+             (!('points' in data) || data.points is number) &&
+             (!('rank' in data) || data.rank is string) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() < 200000)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() < 20));
+    }
+
+    function isValidListing(data) {
+      return hasRequiredFields(['type', 'material', 'quantity', 'authorUid', 'authorName', 'createdAt']) &&
+             data.type in ['buy', 'sell', 'trade'] &&
+             data.material is string && data.material.size() > 0 && data.material.size() < 200 &&
+             data.quantity is number && data.quantity > 0 &&
+             data.authorUid == request.auth.uid &&
+             data.createdAt is timestamp &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() < 900000));
+    }
+
+    function isValidMatching(data) {
+      return hasRequiredFields(['type', 'material', 'quantity', 'location', 'authorUid', 'createdAt']) &&
+             data.type in ['school_offer', 'factory_demand'] &&
+             data.material is string && data.material.size() > 0 &&
+             data.quantity is number && data.quantity > 0 &&
+             data.authorUid == request.auth.uid &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidTrade(data) {
+      return hasRequiredFields(['itemOffered', 'itemWanted', 'quantity', 'contactInfo', 'authorUid', 'authorName', 'createdAt']) &&
+             data.itemOffered is string && data.itemOffered.size() > 0 && data.itemOffered.size() < 200 &&
+             data.itemWanted is string && data.itemWanted.size() > 0 && data.itemWanted.size() < 200 &&
+             data.quantity is number && data.quantity > 0 &&
+             data.contactInfo is string && data.contactInfo.size() > 0 && data.contactInfo.size() < 500 &&
+             data.authorUid == request.auth.uid &&
+             data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role != 'admin' || isAdmin());
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /listings/{listingId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidListing(request.resource.data);
+      allow update: if isDocOwner() && isValidListing(request.resource.data);
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /market_data/{dataId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /factories/{factoryId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /matching/{matchId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidMatching(request.resource.data);
+      allow update: if isDocOwner() && isValidMatching(request.resource.data);
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /trades/{tradeId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidTrade(request.resource.data);
+      allow update: if isDocOwner() && isValidTrade(request.resource.data);
+      allow delete: if isDocOwner() || isAdmin();
+    }
+  }
+}

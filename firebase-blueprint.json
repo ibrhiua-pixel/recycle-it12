@@ -1,0 +1,119 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "photoURL": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin", "school", "factory"] }
+      },
+      "required": ["uid", "name", "email"]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "Marketplace item for buy, sell, or trade",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["buy", "sell", "trade"] },
+        "material": { "type": "string" },
+        "quantity": { "type": "number" },
+        "price": { "type": "number" },
+        "location": { "type": "object" },
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "material", "quantity", "authorUid"]
+    },
+    "MarketData": {
+      "title": "MarketData",
+      "description": "Real-time market insights and predictions",
+      "type": "object",
+      "properties": {
+        "material": { "type": "string" },
+        "price": { "type": "number" },
+        "trend": { "type": "string", "enum": ["up", "down", "stable"] },
+        "location": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Factory": {
+      "title": "Factory",
+      "description": "Recycling factory information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "location": { "type": "object" },
+        "phone": { "type": "string" },
+        "website": { "type": "string" },
+        "address": { "type": "string" },
+        "hours": { "type": "string" },
+        "materials": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Matching": {
+      "title": "Matching",
+      "description": "School material offers and factory demands",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["school_offer", "factory_demand"] },
+        "material": { "type": "string" },
+        "quantity": { "type": "number" },
+        "location": { "type": "object" },
+        "authorUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Trade": {
+      "title": "Trade",
+      "description": "Peer-to-peer trade offers",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "itemOffered": { "type": "string" },
+        "itemWanted": { "type": "string" },
+        "quantity": { "type": "number" },
+        "contactInfo": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemOffered", "itemWanted", "quantity", "contactInfo", "authorUid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/listings/{listingId}": {
+      "schema": "Listing",
+      "description": "Marketplace listings"
+    },
+    "/market_data/{dataId}": {
+      "schema": "MarketData",
+      "description": "Market insights"
+    },
+    "/factories/{factoryId}": {
+      "schema": "Factory",
+      "description": "Recycling factories"
+    },
+    "/matching/{matchId}": {
+      "schema": "Matching",
+      "description": "School-Factory matching"
+    },
+    "/trades/{tradeId}": {
+      "schema": "Trade",
+      "description": "Peer-to-peer trades"
+    }
+  }
+}
